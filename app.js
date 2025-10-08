@@ -7,8 +7,94 @@ app.use(cors())
 const router = express.Router()
 const bodyParser = require('body-parser');
 const Song = require("./models/song");
-
+const jwt = require('jwt-simple')
+const User = require('./models/users')   
+const secret = "supersecret"
 app.use(bodyParser.json())
+
+
+// creating a new user
+router.post("/user", async(req, res) =>{
+    if(!req.body.username || !req.body.password){
+        return res.status(400).json({
+            error:"Missing username or password"
+        })
+    }
+
+    const newUser = await new User({
+        username:req.body.username,
+        password:req.body.password,
+        status: req.body.status
+    
+    })
+    try{
+        await newUser.save() 
+        res.status(201) //created
+    }
+    catch(err){
+        console.log(err)
+        res.status(400).send(err)
+
+
+    }
+
+    
+})
+
+
+//authenticate or login
+//post request- reason why is because when you login you are creating a new session
+
+router.post("/auth", async(req, res) => {
+    if(!req.body.username || !req.body.password){
+        res.status(400).json({
+            error:"Missing username or password"
+            
+        })
+        return
+    }
+    //try to find the username in the database, then see if it matches with a username and password
+   let user = await User.findOne({username : req.body.username}) 
+
+ if(!user){
+            res.status(401).json({error: "Bad Username"})
+        }
+        else{
+            if(user.password !== req.body.password){
+                res.status(401).json({error: "Bad Password"})
+            }
+            else{
+            username2 =user.username
+            const token = jwt.encode({username:user.username}, secret)
+            const auth = 1
+
+            res.json({
+                username2,
+                token:token,
+                auth:auth
+            })
+        }
+    }
+        })
+   
+// check status of user with a valid token, see if it matches the front end toekn
+router.get("/status", async(req,res) => {
+    if(!req.headers["x-auth"]){
+        return res.status(401).json({error: "Missing X-Auth"})
+    }
+
+    const token = req.headers["x-auth"]
+    try{
+        const decoded = jwt.decode(token, secret)
+
+        let users = User.find({}, "username status")
+        res.json(users)
+    }
+    catch(ex){
+        res.status(401).json({error: "invalid jwt"})
+    }
+
+})
 
 
 //grab all the songs in a database
@@ -66,7 +152,20 @@ router.put("/songs/:/id", async(req,res) =>{
     }
 })
 
+router.delete("/songs/:id"), async(req,res) =>{
+    //method or function in mongoose/mongodb to delete a single instance of a song or object
+    try{
+       const song = await Song.findById(req.params.id)
+         console.log(song)
+        Song.deleteOne({_id: song._id})
+        res.sendStatus(204)
+    }
+    catch(err){
+        res.status(400).send(err)
 
+    }
+
+}
 
 
 // //all requests that usually use an api start with /api... so the url would be localhost:3000/api/songs
